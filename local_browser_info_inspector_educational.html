@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Local Browser Info Inspector — Educational</title>
+<style>
+  :root{
+    --bg:#0b0f14; 
+    --panel:#0f1620; 
+    --panel2:#101826; 
+    --text:#e8eef8; 
+    --muted:#9bb0c9; 
+    --accent:#5ee1ff; 
+    --accent2:#7c4dff; 
+    --warn:#ff4d4d;
+    --ok:#35d07f;
+    --card:#0d141e;
+    --border:rgba(255,255,255,0.06);
+    --shadow:0 8px 30px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.03);
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0;background:radial-gradient(1200px 800px at 10% -10%, rgba(124,77,255,.2), transparent 40%),
+         radial-gradient(900px 700px at 110% 10%, rgba(94,225,255,.15), transparent 45%),
+         var(--bg);
+       color:var(--text);font:15px/1.5 system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Noto Sans, Helvetica, Arial}
+  header{
+    display:flex;align-items:center;gap:14px;padding:22px;position:sticky;top:0;backdrop-filter:blur(6px);
+    background:linear-gradient(180deg, rgba(16,24,38,.85), rgba(16,24,38,.55) 60%, transparent);
+    border-bottom:1px solid var(--border);z-index:10
+  }
+  .logo{width:38px;height:38px;border-radius:10px;background:conic-gradient(from 180deg at 50% 50%, var(--accent), var(--accent2), var(--accent));
+        filter:drop-shadow(0 8px 18px rgba(94,225,255,.35));}
+  h1{margin:0;font-size:20px;letter-spacing:.4px}
+  .sub{color:var(--muted);font-size:13px}
+
+  .wrap{max-width:1100px;margin:0 auto;padding:22px}
+  .banner{
+    border:1px solid rgba(255,77,77,.35);border-radius:16px;padding:16px 18px;background:linear-gradient(180deg, rgba(255,77,77,.12), rgba(255,77,77,.03));
+    box-shadow:var(--shadow)
+  }
+  .banner strong{color:#ffd7d7}
+
+  .consent{
+    display:flex;align-items:center;gap:10px;margin:14px 0 6px 2px;color:var(--muted)
+  }
+
+  .toolbar{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0}
+  button, .btn{
+    appearance:none;border:none;color:var(--text);background:linear-gradient(180deg, #1a2332, #131b28);
+    border:1px solid var(--border);padding:10px 14px;border-radius:12px;cursor:pointer;box-shadow:var(--shadow);
+    transition:transform .05s ease, box-shadow .2s ease, background .2s ease
+  }
+  button:disabled{opacity:.55;cursor:not-allowed}
+  button:hover{transform:translateY(-1px)}
+  .primary{background:linear-gradient(180deg, #1e2a3c, #152034);border-color:rgba(94,225,255,.35)}
+  .primary.active{outline:2px solid rgba(124,77,255,.4)}
+  .danger{background:linear-gradient(180deg, #2a1515, #1c1010);border-color:rgba(255,77,77,.3)}
+
+  .grid{display:grid;grid-template-columns:repeat(auto-fit, minmax(290px, 1fr));gap:14px}
+  .card{background:linear-gradient(180deg, var(--panel), var(--panel2));border:1px solid var(--border);border-radius:16px;box-shadow:var(--shadow);overflow:hidden}
+  .card .head{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;cursor:pointer;user-select:none}
+  .card .head h3{margin:0;font-size:15px}
+  .badg{font-size:12px;color:var(--muted)}
+  .copyWrap{display:flex;gap:8px}
+  .copyWrap button{padding:6px 10px;font-size:12px}
+  .body{max-height:0;overflow:hidden;transition:max-height .25s ease}
+  .card.open .body{max-height:500px}
+  pre{margin:0;padding:12px 14px;background:var(--card);border-top:1px solid var(--border);white-space:pre-wrap;word-break:break-word}
+
+  .footer{margin:22px 0 10px;color:var(--muted);font-size:12px;text-align:center}
+  .pill{display:inline-flex;align-items:center;gap:8px;padding:6px 10px;border-radius:999px;border:1px solid var(--border);background:linear-gradient(180deg, #111827, #0d1522)}
+  .ok{color:var(--ok)}
+  .warn{color:var(--warn)}
+  .caret{width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;border-top:7px solid var(--muted);transition:transform .2s ease}
+  .card.open .caret{transform:rotate(180deg)}
+  .kvs{display:grid;grid-template-columns: 140px 1fr;gap:4px 10px;padding:12px 14px;border-top:1px solid var(--border);background:var(--card)}
+  .kvs div.key{color:var(--muted)}
+  .mono{font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace}
+
+  @media (max-width:560px){
+    header{padding:16px}
+    .wrap{padding:16px}
+    .kvs{grid-template-columns: 1fr}
+  }
+</style>
+</head>
+<body>
+  <header>
+    <div class="logo" aria-hidden="true"></div>
+    <div>
+      <h1>Local Browser Info Inspector</h1>
+      <div class="sub">Collects and displays <em>your</em> browser/device info locally. Nothing leaves this page.</div>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <div class="banner">
+      <div class="pill mono"><span>⚠</span><span><strong>Educational Use Only.</strong> Review and consent before collecting. Data stays in your browser; no network requests are made.</span></div>
+      <div class="consent">
+        <input type="checkbox" id="agree" />
+        <label for="agree">I understand this page will read client-exposed data (cookies for this origin, storage, device/browser features) and display it only to me.</label>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <button id="run" class="primary" disabled>▶ Collect My Info</button>
+      <button id="copyAll" disabled>Copy All JSON</button>
+      <button id="export" disabled>Export JSON</button>
+      <button id="clear" class="danger">Clear</button>
+    </div>
+
+    <div id="results" class="grid" aria-live="polite"></div>
+
+    <div class="footer">No servers, no webhooks, no uploads. All code runs client-side only.</div>
+  </div>
+
+<script>
+(function(){
+  const el = (q,ctx=document)=>ctx.querySelector(q);
+  const results = el('#results');
+  const runBtn = el('#run');
+  const copyAllBtn = el('#copyAll');
+  const exportBtn = el('#export');
+  const clearBtn = el('#clear');
+  const agree = el('#agree');
+
+  agree.addEventListener('change',()=>{
+    runBtn.disabled = !agree.checked;
+  });
+
+  clearBtn.addEventListener('click',()=>{
+    results.innerHTML = '';
+    copyAllBtn.disabled = true;
+    exportBtn.disabled = true;
+    runBtn.classList.remove('active');
+  });
+
+  runBtn.addEventListener('click', async ()=>{
+    runBtn.classList.add('active');
+    const info = await collectAll();
+    render(info);
+    copyAllBtn.disabled = false;
+    exportBtn.disabled = false;
+  });
+
+  copyAllBtn.addEventListener('click', async ()=>{
+    const json = el('[data-json]')?.dataset.json || JSON.stringify(window.__lastInfo||{}, null, 2);
+    await copyText(json);
+    flash(copyAllBtn, 'Copied');
+  });
+
+  exportBtn.addEventListener('click', ()=>{
+    const json = el('[data-json]')?.dataset.json || JSON.stringify(window.__lastInfo||{}, null, 2);
+    const blob = new Blob([json], {type:'application/json'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const ts = new Date().toISOString().replace(/[:.]/g,'-');
+    a.href = url; a.download = `browser-info-${ts}.json`;
+    document.body.appendChild(a); a.click(); a.remove();
+    URL.revokeObjectURL(url);
+  });
+
+  function flash(btn, text){
+    const old = btn.textContent; btn.textContent = text; setTimeout(()=>btn.textContent = old, 900);
+  }
+
+  async function copyText(text){
+    try{ await navigator.clipboard.writeText(text); }
+    catch(e){
+      // Fallback: create hidden textarea
+      const ta = document.createElement('textarea');
+      ta.value = text; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
+    }
+  }
+
+  function storageToObject(storage){
+    const o = {}; for(let i=0;i<storage.length;i++){const k=storage.key(i); o[k]=storage.getItem(k);} return o;
+  }
+
+  function parseCookies(){
+    const s = document.cookie || '';
+    if(!s) return {raw:'', parsed: {}};
+    const parsed = {};
+    s.split(';').forEach(pair=>{
+      const idx = pair.indexOf('=');
+      if(idx>-1){
+        const k = decodeURIComponent(pair.slice(0,idx).trim());
+        const v = decodeURIComponent(pair.slice(idx+1).trim());
+        parsed[k]=v;
+      }
+    });
+    return { raw:s, parsed };
+  }
+
+  async function getBatterySafe(){
+    try{
+      if(navigator.getBattery){
+        const b = await navigator.getBattery();
+        return {supported:true, charging:b.charging, level: Math.round(b.level*100)+'%', chargingTime:b.chargingTime, dischargingTime:b.dischargingTime};
+      }
+      return {supported:false};
+    }catch(e){return {supported:false}};
+  }
+
+  async function getGeoSafe(){
+    return new Promise(res=>{
+      if(!navigator.geolocation) return res({supported:false});
+      navigator.geolocation.getCurrentPosition(pos=>{
+        res({supported:true, allowed:true, coords:{lat: pos.coords.latitude, lon: pos.coords.longitude, accuracy: pos.coords.accuracy}, timestamp:new Date(pos.timestamp).toISOString()});
+      }, err=>{
+        res({supported:true, allowed:false, error: err.message});
+      }, {enableHighAccuracy:true, timeout:5000, maximumAge:0});
+    });
+  }
+
+  async function getPermissions(){
+    const names = ['geolocation','notifications','camera','microphone','clipboard-read','clipboard-write'];
+    const out = {};
+    if(!navigator.permissions) return {supported:false};
+    await Promise.all(names.map(async n=>{
+      try{ const s = await navigator.permissions.query({name:n}); out[n]=s.state; }
+      catch(e){ out[n] = 'unknown'; }
+    }));
+    return {supported:true, states: out};
+  }
+
+  async function getMediaDevices(){
+    const res = {supported: !!(navigator.mediaDevices && navigator.mediaDevices.enumerateDevices)};
+    if(!res.supported) return res;
+    try{
+      const list = await navigator.mediaDevices.enumerateDevices();
+      const counts = {audioinput:0, audiooutput:0, videoinput:0};
+      list.forEach(d=>{ if(counts[d.kind]!=null) counts[d.kind]++; });
+      res.counts = counts;
+      return res;
+    }catch(e){
+      res.error = e.message; return res;
+    }
+  }
+
+  function getNetwork(){
+    const c = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+    if(!c) return {supported:false};
+    return {supported:true, effectiveType:c.effectiveType, downlink:c.downlink, rtt:c.rtt, saveData:c.saveData};
+  }
+
+  function getPage(){
+    return {
+      origin: location.origin,
+      url: location.href,
+      referrer: document.referrer || '',
+      colorDepth: screen.colorDepth,
+      viewport: {width: window.innerWidth, height: window.innerHeight},
+    };
+  }
+
+  function getBrowser(){
+    return {
+      userAgent: navigator.userAgent,
+      language: navigator.language,
+      languages: navigator.languages,
+      platform: navigator.platform,
+      vendor: navigator.vendor,
+      online: navigator.onLine,
+      doNotTrack: navigator.doNotTrack,
+      hardwareConcurrency: navigator.hardwareConcurrency,
+      deviceMemory: navigator.deviceMemory
+    };
+  }
+
+  function getScreen(){
+    return {
+      width: screen.width, height: screen.height, availWidth: screen.availWidth, availHeight: screen.availHeight, pixelRatio: window.devicePixelRatio
+    };
+  }
+
+  function toKVs(obj){
+    const frag = document.createDocumentFragment();
+    Object.entries(obj).forEach(([k,v])=>{
+      const kd = document.createElement('div'); kd.className='key'; kd.textContent=k;
+      const vd = document.createElement('div'); vd.className='val mono'; vd.textContent = (typeof v === 'object') ? JSON.stringify(v) : String(v);
+      frag.append(kd, vd);
+    });
+    return frag;
+  }
+
+  function makeCard(title, dataObj){
+    const c = document.createElement('div'); c.className='card open';
+    const head = document.createElement('div'); head.className='head';
+    const h3 = document.createElement('h3'); h3.textContent = title;
+    const r = document.createElement('div'); r.className='copyWrap';
+
+    const copyBtn = document.createElement('button'); copyBtn.textContent='Copy';
+    copyBtn.addEventListener('click', async (e)=>{ await copyText(JSON.stringify(dataObj, null, 2)); flash(copyBtn,'Copied');});
+
+    const caret = document.createElement('div'); caret.className='caret';
+
+    r.append(copyBtn, caret);
+    head.append(h3, r);
+
+    const body = document.createElement('div'); body.className='body';
+
+    // If flat simple object, show K/V grid; otherwise show pretty JSON
+    const isFlat = Object.values(dataObj).every(v=> typeof v !== 'object' || v === null || Array.isArray(v));
+    if(isFlat){
+      const kvs = document.createElement('div'); kvs.className='kvs'; kvs.appendChild(toKVs(dataObj)); body.appendChild(kvs);
+    }else{
+      const pre = document.createElement('pre'); pre.textContent = JSON.stringify(dataObj, null, 2); body.appendChild(pre);
+    }
+
+    head.addEventListener('click', (e)=>{
+      if(e.target === copyBtn) return; // don't toggle when pressing copy
+      c.classList.toggle('open');
+    });
+
+    c.append(head, body);
+    return c;
+  }
+
+  function render(info){
+    window.__lastInfo = info;
+    results.innerHTML = '';
+    const sections = [
+      ['Page', info.page],
+      ['Browser', info.browser],
+      ['Screen', info.screen],
+      ['Cookies (same-origin only)', {raw: info.cookies.raw, parsed: info.cookies.parsed}],
+      ['Local Storage', info.localStorage],
+      ['Session Storage', info.sessionStorage],
+      ['Battery', info.battery],
+      ['Geolocation', info.geolocation],
+      ['Permissions', info.permissions],
+      ['Network', info.network],
+      ['Media Devices', info.mediaDevices],
+      ['Time', info.time]
+    ];
+    const container = document.createDocumentFragment();
+    sections.forEach(([t, obj])=> container.appendChild(makeCard(t, obj)));
+    results.appendChild(container);
+
+    // keep a hidden json string for copy-all/export
+    let hidden = document.createElement('div');
+    hidden.setAttribute('data-json', JSON.stringify(info, null, 2));
+    hidden.style.display='none';
+    results.appendChild(hidden);
+  }
+
+  async function collectAll(){
+    const [battery, geo, perms, media] = await Promise.all([
+      getBatterySafe(),
+      getGeoSafe(),
+      getPermissions(),
+      getMediaDevices()
+    ]);
+
+    const info = {
+      page: getPage(),
+      browser: getBrowser(),
+      screen: getScreen(),
+      cookies: parseCookies(),
+      localStorage: storageToObject(localStorage),
+      sessionStorage: storageToObject(sessionStorage),
+      battery,
+      geolocation: geo,
+      permissions: perms,
+      network: getNetwork(),
+      mediaDevices: media,
+      time: {timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, offsetMinutes: new Date().getTimezoneOffset(), now: new Date().toISOString()}
+    };
+
+    return info;
+  }
+})();
+</script>
+</body>
+</html>
