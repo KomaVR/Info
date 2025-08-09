@@ -4,6 +4,45 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Local Browser Info Inspector — Educational</title>
+
+  <!-- Social / SEO metadata (update URLs before deploying) -->
+  <link rel="canonical" href="https://example.com/info-inspector" />
+  <meta name="description" content="A local-only, consent-gated demo showing what a site can learn about your browser and device — for educational cybersecurity testing." />
+
+  <!-- Open Graph -->
+  <meta property="og:type" content="website" />
+  <meta property="og:locale" content="en_US" />
+  <meta property="og:site_name" content="Browser Info Inspector" />
+  <meta property="og:title" content="Local Browser Info Inspector — Educational" />
+  <meta property="og:description" content="A local-only, consent-gated demo showing what a site can learn about your browser and device — for educational cybersecurity testing." />
+  <meta property="og:url" content="https://example.com/info-inspector" />
+  <meta property="og:image" content="https://example.com/og-image.png" />
+  <meta property="og:image:alt" content="Local Browser Info Inspector preview card" />
+
+  <!-- Twitter -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Local Browser Info Inspector — Educational" />
+  <meta name="twitter:description" content="A local-only, consent-gated demo showing what a site can learn about your browser and device — for educational cybersecurity testing." />
+  <meta name="twitter:image" content="https://example.com/og-image.png" />
+
+  <!-- Theming -->
+  <meta name="theme-color" content="#0b0f14" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+
+  <!-- Structured data -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "Local Browser Info Inspector",
+    "description": "A local-only, consent-gated demo showing what a site can learn about your browser and device — for educational cybersecurity testing.",
+    "url": "https://example.com/info-inspector",
+    "applicationCategory": "SecurityApplication",
+    "operatingSystem": "Any",
+    "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}
+  }
+  </script>
+  <!-- /Social / SEO metadata -->
 <style>
   :root{
     --bg:#0b0f14; 
@@ -407,7 +446,7 @@
     results.appendChild(geo.card);
     __deepOps.geo = ()=> geo.api.start();
 
-    const noti = makeLiveCard('Notifications (permissioned)', buildNotifUI, 'Requests permission and shows a one-time local notification.');
+    const noti = makeLiveCard('Notifications (Service Worker)', buildNotifUI, 'Registers a temporary Service Worker (HTTPS/localhost only) then uses <code>registration.showNotification()</code>.');
     results.appendChild(noti.card);
     __deepOps.notif = ()=> noti.api.start();
 
@@ -734,12 +773,31 @@
       if(!('Notification' in window)){ info.textContent='Notifications not supported'; return; }
       const p = await Notification.requestPermission(); info.textContent = `Permission: ${p}`; showBtn.disabled = (p!=='granted');
     });
-    showBtn.addEventListener('click', ()=>{
-      try{ new Notification('Local demo notification', {body:'This is local and not linked to a push service.'}); }catch(e){ info.textContent = 'Show failed: '+e.message; }
+
+    showBtn.addEventListener('click', async ()=>{
+      if(!isSecureContext){ info.textContent = 'Notifications require a secure context (HTTPS or localhost).'; return; }
+      try{
+        const reg = await ensureSW();
+        if(reg && reg.showNotification){ await reg.showNotification('Local demo notification', { body:'This is local and not linked to a push service.' }); info.textContent = 'Notification shown via Service Worker.'; }
+        else{ info.textContent = 'Service Worker registration unavailable.'; }
+      }catch(e){ info.textContent = 'Show failed: '+e.message; }
     });
 
     function btn(t){ const b=document.createElement('button'); b.textContent=t; return b; }
-    return { start: async ()=>{ if('Notification' in window){ const p = await Notification.requestPermission(); info.textContent = `Permission: ${p}`; showBtn.disabled = (p!=='granted'); if(p==='granted') new Notification('Local demo notification', {body:'Thanks for enabling notifications.'}); } else { info.textContent='Notifications not supported'; } } };
+    return { start: async ()=>{ if('Notification' in window){ const p = await Notification.requestPermission(); info.textContent = `Permission: ${p}`; if(p==='granted'){ if(!isSecureContext){ info.textContent += ' · Needs HTTPS/localhost for showNotification.'; } } } else { info.textContent='Notifications not supported'; } } };
+  }
+
+  async function ensureSW(){
+    try{
+      if(!('serviceWorker' in navigator)) return null;
+      const existing = await navigator.serviceWorker.getRegistration();
+      if(existing) return existing;
+      const code = `self.addEventListener('install',e=>self.skipWaiting());self.addEventListener('activate',e=>self.clients.claim());`;
+      const blob = new Blob([code], {type:'text/javascript'});
+      const swBlobUrl = URL.createObjectURL(blob);
+      const reg = await navigator.serviceWorker.register(swBlobUrl);
+      return reg;
+    }catch(e){ return null; }
   }
 
   async function doNotification(){ window.__deepOps?.notif && (await window.__deepOps.notif()); }
